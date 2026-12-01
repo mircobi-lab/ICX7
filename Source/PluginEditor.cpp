@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 
+#include "MBStudioAccess.h"
 namespace ui = mbstudio::ui;
 namespace C = mbstudio::ui::colours;
 using namespace icx7;
@@ -23,7 +24,7 @@ KnobCell::KnobCell (ICX7Processor& p, const juce::String& id, const juce::String
     slider.setVelocityBasedMode (false);
     slider.setScrollWheelEnabled (true);
     slider.setColour (juce::Slider::thumbColourId, C::print);
-    att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.state, id, slider);
+    att = mbstudio::ui::attach<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.state, id, slider);
     mbstudio::midi::tag (*this, id);
     if (auto* prm = proc.state.getParameter (id))
         slider.setDoubleClickReturnValue (true, prm->convertFrom0to1 (prm->getDefaultValue()));
@@ -115,7 +116,7 @@ ICX7Panel::ICX7Panel (ICX7Processor& p)
         masterKnobs.push_back (addKnob (id, label, true));
 
     for (int i = 0; i < 6; ++i) waveBox.addItem (formatValue (Fmt::wave, i), i + 1);
-    waveAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (proc.state, "lfw", waveBox);
+    waveAtt = mbstudio::ui::attach<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (proc.state, "lfw", waveBox);
     mbstudio::midi::tag (waveBox, "lfw");
     addAndMakeVisible (waveBox);
 
@@ -688,6 +689,10 @@ ICX7Editor::ICX7Editor (ICX7Processor& p) : AudioProcessorEditor (p), panel (p)
     getConstrainer()->setFixedAspectRatio ((double) ICX7Panel::baseW / ICX7Panel::baseH);
     setResizeLimits (ICX7Panel::baseW / 2, ICX7Panel::baseH / 2, ICX7Panel::baseW * 2, ICX7Panel::baseH * 2);
     setSize ((int) (ICX7Panel::baseW * .85), (int) (ICX7Panel::baseH * .85));
+
+    // regole Apple: VoiceOver e Tab su tutti i controlli, menu standard nell'app Standalone del Mac
+    mbstudio::ui::makeAccessible (*this);
+    mbstudio::ui::installStandaloneMenu ("https://github.com/mircobi-lab/ICX7#readme");
 }
 
 ICX7Editor::~ICX7Editor() { setLookAndFeel (nullptr); }
