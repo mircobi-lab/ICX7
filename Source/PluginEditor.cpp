@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 
 #include "MBStudioAccess.h"
+#include "MBStudioLookAndFeel.h"
 namespace ui = mbstudio::ui;
 namespace C = mbstudio::ui::colours;
 using namespace icx7;
@@ -11,7 +12,7 @@ constexpr int leftX = 14, leftW = 292, rightX = 322;
 constexpr int opTop = 214, opRowH = 88;
 constexpr int knobPitch = 40;
 
-juce::String upper (const juce::String& s) { return s.toUpperCase(); }
+juce::String upper (const juce::String& s) { return mbstudio::ui::upper (s); }
 }
 
 // ================================================================================================ manopola
