@@ -1,5 +1,5 @@
 # Compila MBStudio91 ICX7 su GitHub a ogni aggiornamento del ramo main:
-#  - Mac: VST3 + AU + app, binario universale (Apple Silicon e Intel), firma ad hoc, controllo con pluginval
+#  - Mac (sul ramo main con i secret Apple: firma Developer ID, notarizzazione e installer .pkg): VST3 + AU + app, binario universale (Apple Silicon e Intel), firma ad hoc, controllo con pluginval
 #  - Windows: VST3 + app (x64), controllo con pluginval
 # Il motore FM (Rust, engine/) viene compilato automaticamente da CMake.
 # I file pronti vengono pubblicati nella pagina "Releases" del repository: non serve scaricare i sorgenti.
@@ -26,6 +26,8 @@ jobs:
   mac:
     name: macOS universale
     runs-on: macos-latest
+    env:
+      FIRMA: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.MACOS_CERT_P12 != '' && secrets.APPLE_APP_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Rust per Apple Silicon e Intel
@@ -36,12 +38,23 @@ jobs:
         run: cmake --build build --config Release --target MBStudio91ICX7_VST3 MBStudio91ICX7_AU MBStudio91ICX7_Standalone -- -quiet
       - name: Controlla che sia universale
         run: lipo -info "build/MBStudio91ICX7_artefacts/Release/VST3/MBStudio91 ICX7.vst3/Contents/MacOS/MBStudio91 ICX7"
+      - name: Firma Developer ID e notarizzazione Apple
+        if: env.FIRMA == 'true'
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          cd "build/MBStudio91ICX7_artefacts/Release"
+          bash "$GITHUB_WORKSPACE/.github/firma-mac.sh" "ICX7" "fun.mbstudio91.icx7" "0.1.${{ github.run_number }}" "VST3/MBStudio91 ICX7.vst3" "AU/MBStudio91 ICX7.component" "Standalone/MBStudio91 ICX7.app"
       - name: Firma ad hoc e comprimi
         run: |
           cd "build/MBStudio91ICX7_artefacts/Release"
-          codesign --force --deep -s - "VST3/MBStudio91 ICX7.vst3"
-          codesign --force --deep -s - "AU/MBStudio91 ICX7.component"
-          codesign --force --deep -s - "Standalone/MBStudio91 ICX7.app"
+          [ "$FIRMA" = true ] || codesign --force --deep -s - "VST3/MBStudio91 ICX7.vst3"
+          [ "$FIRMA" = true ] || codesign --force --deep -s - "AU/MBStudio91 ICX7.component"
+          [ "$FIRMA" = true ] || codesign --force --deep -s - "Standalone/MBStudio91 ICX7.app"
           ditto -c -k --keepParent "VST3/MBStudio91 ICX7.vst3"      "ICX7-VST3-mac.zip"
           ditto -c -k --keepParent "AU/MBStudio91 ICX7.component"   "ICX7-AU-mac.zip"
           ditto -c -k --keepParent "Standalone/MBStudio91 ICX7.app" "ICX7-App-mac.zip"
@@ -53,7 +66,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: mac
-          path: build/MBStudio91ICX7_artefacts/Release/*.zip
+          path: |
+            build/MBStudio91ICX7_artefacts/Release/*.zip
+            build/MBStudio91ICX7_artefacts/Release/*.pkg
 
   windows:
     name: Windows x64
@@ -108,6 +123,7 @@ jobs:
             Compilato automaticamente da GitHub dal commit ${{ github.sha }}.
 
             **Mac** (Apple Silicon e Intel, macOS 11 o successivo)
+            - ICX7-mac.pkg: installer firmato e notarizzato da Apple, doppio clic e installa tutto (se manca, la versione non è firmata: usa gli zip qui sotto)
             - ICX7-VST3-mac.zip: estrai e copia in ~/Library/Audio/Plug-Ins/VST3/
             - ICX7-AU-mac.zip: estrai e copia in ~/Library/Audio/Plug-Ins/Components/
             - ICX7-App-mac.zip: versione autonoma, va in Applicazioni
@@ -117,4 +133,6 @@ jobs:
             **Windows** (64 bit)
             - ICX7-VST3-win.zip: estrai e copia la cartella "MBStudio91 ICX7.vst3" in C:\Program Files\Common Files\VST3\
             - ICX7-App-win.zip: versione autonoma (MBStudio91 ICX7.exe)
-          files: dist/ICX7-*.zip
+          files: |
+            dist/ICX7-*.zip
+            dist/*.pkg
